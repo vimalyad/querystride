@@ -30,7 +30,7 @@ The environment auto-discovers schema, indexes, and statistics from `pg_catalog`
 
 ## 🧠 The 9 actions
 
-Actions split into **structural rewrites** (always available) and **hint-based rewrites** (require the `pg_hint_plan` extension). The environment hides hint actions automatically when the extension isn't installed.
+Actions split into **structural rewrites** (available for matching SQL patterns) and **hint-based rewrites** (require the `pg_hint_plan` extension). The environment hides hint actions automatically when the extension isn't installed.
 
 > ⚠️ **Heads up:** Actions **1, 2, and 3** (`add_index_hint`, `add_join_order_hint`, `add_join_method_hint`) only work if the [`pg_hint_plan`](https://github.com/ossc-db/pg_hint_plan) extension is installed on your Postgres instance. Without it, these actions are stripped from `legal_actions` and only the structural rewrites (4–9) are available to the agent.
 
@@ -124,7 +124,7 @@ class SQLState:            # full episode metadata (env.state())
 ```bash
 git clone https://github.com/vimalyad/querystride.git
 cd querystride
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 This brings up:
@@ -133,27 +133,49 @@ This brings up:
 
 ### Use it from Python
 
+Run the client from a Python 3.10+ virtual environment with `python -m pip install -e .`. Export `DATABASE_URL` in the client shell. The **server** opens this connection, so for the sample Compose database use the service name `postgres`, port 5432 and the user, password and database configured in [docker-compose.yml](docker-compose.yml).
+
+Use an isolated database with sample data. The environment executes SQL with `EXPLAIN ANALYZE`. Only send database credentials to a server you trust.
+
+Save this as `example.py` and run `python example.py` with the local server running.
+
 ```python
-from sql_optimizer.client import SQLOptimizerEnv
-from sql_optimizer.models import SQLAction
+import asyncio
+import os
+from sql_optimizer import SQLOptimizerEnv, SQLAction
 
-env = SQLOptimizerEnv(base_url="http://localhost:8000")
 
-obs = env.reset(query="SELECT * FROM orders WHERE customer_id IN (SELECT id FROM customers WHERE region='EU')")
+async def main():
+    env = SQLOptimizerEnv("http://localhost:8000")
+    try:
+        result = await env.reset(
+            query="SELECT * FROM orders WHERE status = 'pending'",
+            db_url=os.environ["DATABASE_URL"],
+        )
+        print("Baseline (ms)", result.observation.metadata.get("baseline_ms"))
+        # Expand SELECT * only if this rewrite is available.
+        actions = result.observation.legal_actions
+        expand = next((a for a in actions if a["action_id"] == 7), None)
+        if expand and not result.done:
+            result = await env.step(SQLAction(action_id=7, params=expand["params"]))
+            print("Rewritten SQL", result.observation.current_query)
+        if not result.done:
+            result = await env.step(SQLAction(action_id=9, params={}))
+        print("Reported improvement (%)", result.observation.metadata.get("improvement_pct"))
+    finally:
+        await env.close()
 
-# Agent picks an action from obs.legal_actions
-result = env.step(SQLAction(action_id=5, params={}))   # replace_subquery_with_join
-print(result.reward, result.observation.current_query)
 
-env.step(SQLAction(action_id=9, params={}))            # submit
-print(env.state().improvement_pct, "% faster")
+asyncio.run(main())
 ```
+
+The result can be negative. Compare the plans and returned rows as well as the timings. A faster query may change the result set. See the [sample schema](sample_db_init.sql), [action registry](sql_optimizer/models.py) and [episode loop](inference.py).
 
 ---
 
 ## ⚙️ Configuration
 
-All knobs are environment variables (see `openenv.yaml`):
+The client passes the connection URL at reset. Server settings are configured separately.
 
 | Var | Default | Purpose |
 |-----|---------|---------|
@@ -192,9 +214,3 @@ openenv push --repo-id <your-username>/sql-optimizer-environment
 ```
 
 Live demo: **[huggingface.co/spaces/ILoveTemples/sql-optimizer-environment](https://huggingface.co/spaces/ILoveTemples/sql-optimizer-environment)**
-
----
-
-## 📜 License
-
-BSD-style — see `LICENSE`.
