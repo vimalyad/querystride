@@ -170,10 +170,8 @@ All knobs are environment variables (see `openenv.yaml`):
 ```
 querystride/
 ├── openenv.yaml              # env spec (actions, runtime, hardware)
-├── Dockerfile                # HF Spaces / openenv build
 ├── docker-compose.yml        # local dev stack (env + db)
 ├── db.Dockerfile             # Postgres + pg_hint_plan + sample schema
-├── client.py / models.py     # root re-exports for openenv push
 ├── sql_optimizer/
 │   ├── client.py             # SQLOptimizerEnv (typed client)
 │   ├── models.py             # ACTION_REGISTRY + dataclasses
