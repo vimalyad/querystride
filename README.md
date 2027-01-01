@@ -1,5 +1,5 @@
 ---
-title: SQL Optimizer Environment
+title: QueryStride
 emoji: 🗃️
 colorFrom: blue
 colorTo: green
@@ -8,7 +8,7 @@ app_port: 8000
 pinned: false
 ---
 
-# 🗃️ SQL Optimizer Environment
+# QueryStride
 
 > An [OpenEnv](https://github.com/meta-pytorch/openenv) reinforcement-learning environment that teaches agents to **rewrite slow SQL into fast SQL** — verified against a real PostgreSQL database with `EXPLAIN ANALYZE`.
 
@@ -122,8 +122,8 @@ class SQLState:            # full episode metadata (env.state())
 ### Run locally with Docker
 
 ```bash
-git clone https://github.com/AJ5831A/sql_optimizer_environment
-cd sql_optimizer_environment
+git clone https://github.com/vimalyad/querystride.git
+cd querystride
 docker-compose up -d --build
 ```
 
@@ -168,12 +168,10 @@ All knobs are environment variables (see `openenv.yaml`):
 ## 📦 Project layout
 
 ```
-sql_optimizer_environment/
+querystride/
 ├── openenv.yaml              # env spec (actions, runtime, hardware)
-├── Dockerfile                # HF Spaces / openenv build
 ├── docker-compose.yml        # local dev stack (env + db)
 ├── db.Dockerfile             # Postgres + pg_hint_plan + sample schema
-├── client.py / models.py     # root re-exports for openenv push
 ├── sql_optimizer/
 │   ├── client.py             # SQLOptimizerEnv (typed client)
 │   ├── models.py             # ACTION_REGISTRY + dataclasses
